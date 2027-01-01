@@ -10,6 +10,7 @@
   };
   iC.som = {
     ligado: true,
+    encerrar() { if (ctx) { ctx.close().catch(() => {}); ctx = null; } },
     tocar(nome) {
       if (!this.ligado || !NOTAS[nome]) return;
       try {

@@ -84,7 +84,7 @@
       return rodada;
     },
 
-    /* opções do aparelho (som, medidor), iguais para todos os perfis */
+    /* opções do aparelho (som, qualidade gráfica, medidor), iguais para todos os perfis */
     async carregarOpcoes() { return ler('opcoes', {}); },
     async salvarOpcoes(o) { gravar('opcoes', o); },
 

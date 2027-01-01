@@ -7,29 +7,55 @@
   class Jogo {
     constructor(missao, principal, inicio) { // inicio = { perfil, dados, op }, já lidos da camada de dados
       this.m = missao; this.principal = principal; // principal = id da praça, onde o jogo começa
-      this.op = Object.assign({ som: true, fps: false }, inicio.op); this.perfil = inicio.perfil; this.dados = inicio.dados; this.fila = Promise.resolve(); this.mudou = false;
+      this.op = Object.assign({ som: true, fps: false, qualidade: 'normal' }, inicio.op); this.fim = new AbortController(); this.encerrado = false; const sinal = { signal: this.fim.signal }; this.perfil = inicio.perfil; this.dados = inicio.dados; this.fila = Promise.resolve(); this.mudou = false;
       iC.som.ligado = this.op.som;
       this.d = this.dados[missao.id]; this.lerMissoes();
       this.tela = $('tela');
       this.r = new T.WebGLRenderer({ canvas: this.tela, antialias: devicePixelRatio < 2, powerPreference: 'high-performance' });
-      this.qualidade = Math.min(devicePixelRatio || 1, 1.5);
       this.cena = new T.Scene(); this.camera = new T.PerspectiveCamera(62, 1, 0.1, 160);
       this.jogador = new iC.Jogador(this.cena);
       this.marcador = iC.modelos.marcador(); this.cena.add(this.marcador.grupo);
-      this.controles = new iC.Controles(this.tela, { direcional: $('direcional'), pino: $('pino'), pular: $('b-pular'), interagir: $('b-interagir') });
+      this.controles = new iC.Controles(this.tela, { direcional: $('direcional'), pino: $('pino'), pular: $('b-pular'), interagir: $('b-interagir') }, this.fim.signal);
       this.ents = []; this.t = 0; this.jogando = false; this.ocupado = false; this.quadros = 0; this.tq = 0; this.ruins = 0; this.fps = 0;
       ui.aoAbrir = () => { this.controles.ativo = false; this.controles.soltar(); document.body.classList.add('com-janela'); };
       ui.aoFechar = () => { document.body.classList.remove('com-janela'); this.controles.ativo = this.jogando; this.pintarHud(); };
-      addEventListener('resize', () => this.redimensionar()); this.redimensionar();
-      addEventListener('visibilitychange', () => { if (document.hidden) this.aoSair(); });
-      addEventListener('pagehide', () => this.aoSair());
+      addEventListener('resize', () => this.redimensionar(), sinal); this.aplicarQualidade();
+      addEventListener('visibilitychange', () => { if (document.hidden) this.aoSair(); }, sinal);
+      addEventListener('pagehide', () => this.aoSair(), sinal);
       $('b-mochila').onclick = () => this.mochila(); $('b-menu').onclick = () => this.menu();
-      addEventListener('keydown', (e) => { if (e.code === 'KeyI' && this.controles.ativo) this.mochila(); });
+      addEventListener('keydown', (e) => { if (e.code === 'KeyI' && this.controles.ativo) this.mochila(); }, sinal);
       document.body.classList.toggle('mede', this.op.fps);
       this.abrirMapa(this.d.mapa || missao.inicio.mapa, this.d.pos || missao.inicio.pos, this.d.pos ? this.d.yaw : missao.inicio.yaw);
       this.telaInicial();
       this.ultimo = performance.now();
-      requestAnimationFrame((n) => this.quadro(n));
+      this.pedido = requestAnimationFrame((n) => this.quadro(n));
+    }
+    // para tudo e solta a memória; o progresso é salvo antes. Depois disso, o jogo pode ser iniciado de novo na mesma página
+    async encerrar() {
+      if (this.encerrado) return;
+      this.aoSair(); this.encerrado = true; this.jogando = false;
+      cancelAnimationFrame(this.pedido); this.fim.abort(); this.controles.soltar(); ui.encerrar(); iC.som.encerrar();
+      ['b-mochila', 'b-menu', 'i-jogar', 'i-recomecar', 'i-perfil'].forEach((id) => { const b = $(id); if (b) b.onclick = null; });
+      document.body.classList.remove('jogando', 'com-janela', 'mede', 'toque', 'em-pe'); $('viagem').classList.remove('ativa'); $('seta').hidden = true;
+      this.fecharMapa();
+      this.cena.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+      iC.modelos.descartar(); this.r.dispose();
+      await this.fila;
+    }
+    esperar(f, ms) { setTimeout(() => { if (!this.encerrado) f(); }, ms); }
+
+    /* ---------- qualidade gráfica: normal ou reduzida (menos pontos na tela, sem partículas e com neblina mais perto) ---------- */
+    get reduzida() { return this.op.qualidade === 'reduzida'; }
+    aplicarQualidade() {
+      this.qualidade = Math.min(devicePixelRatio || 1, this.reduzida ? 1 : 1.5); this.ruins = 0;
+      this.redimensionar(); if (this.mapa) this.ajustarVista();
+    }
+    ajustarVista() {
+      const [de, ate] = this.mapa.neblina, k = this.reduzida ? 0.6 : 1;
+      this.cena.fog = new T.Fog(this.mapa.ceu[1], de * k, ate * k);
+      this.camera.far = this.reduzida ? Math.max(60, ate * k + 2) : ate + 60; // 60: o céu fica a 50 blocos
+      this.camera.updateProjectionMatrix();
+      if (this.po) this.po.visible = !this.reduzida;
     }
     redimensionar() {
       const l = innerWidth, a = innerHeight;
@@ -52,7 +78,7 @@
     get xpTotal() { return this.xpOutras + this.d.xp; }
     atravessar(id, volta, segue) {
       const v = $('viagem'); v.classList.add('ativa'); iC.som.tocar('viagem');
-      setTimeout(() => {
+      this.esperar(() => {
         const de = this.m.id; this.guardarPosicao();
         if (volta) Object.assign(this.d, volta); // ao voltar, não reaparece dentro do portal
         this.gravar();
@@ -60,7 +86,7 @@
         const nova = !this.d.iniciado, chs = this.m.chegadas || {}, ch = chs[de] || chs[iC.missoes[de].area], i = this.m.inicio; this.d.iniciado = true;
         if (ch) this.abrirMapa(i.mapa, ch.pos, ch.yaw); else if (this.d.pos) this.abrirMapa(this.d.mapa, this.d.pos, this.d.yaw); else this.abrirMapa(i.mapa, i.pos, i.yaw);
         this.perfil.ondeParou = id; this.salvar();
-        setTimeout(() => {
+        this.esperar(() => {
           v.classList.remove('ativa'); const n = Object.keys(this.m.segredos).length;
           ui.aviso(this.m.titulo, nova && n ? `Fora do caminho principal há ${n} segredos.` : '', 'nivel'); segue();
         }, 250);
@@ -88,7 +114,7 @@
       if (e.ordenar) return ui.ordenar(this.m.sinteses[e.ordenar], (r, ordem, certo) => this.responder(`${e.ordenar}-${r + 1}`, this.m.sinteses[e.ordenar].rodadas[r].conteudo, ordem.map((i) => i + 1).join('-'), certo), segue);
       if (e.mapa) return this.viajar(e.mapa, e.pos, e.yaw, segue);
       if (e.missao) return this.atravessar(e.missao, e.volta, segue);
-      if (e.esperar) { setTimeout(segue, e.esperar * 1000); return; }
+      if (e.esperar) { this.esperar(segue, e.esperar * 1000); return; }
       if (e.final) return this.final(segue);
       throw new Error('Efeito desconhecido: ' + JSON.stringify(e));
     }
@@ -140,27 +166,29 @@
     }
     viajar(mapa, pos, yaw, segue) {
       const v = $('viagem'); v.classList.add('ativa'); iC.som.tocar('viagem');
-      setTimeout(() => { this.abrirMapa(mapa, pos, yaw); this.mudou = true; setTimeout(() => { v.classList.remove('ativa'); segue(); }, 250); }, 650);
+      this.esperar(() => { this.abrirMapa(mapa, pos, yaw); this.mudou = true; this.esperar(() => { v.classList.remove('ativa'); segue(); }, 250); }, 650);
     }
 
     /* ---------- mapa ---------- */
+    fecharMapa() { // libera a memória do cenário
+      if (!this.mundo) return;
+      this.cena.remove(this.mundo.grupo); this.mundo.descartar();
+      this.ents.forEach((e) => { this.cena.remove(e.grupo); if (e.descartar) e.descartar(); e.grupo.traverse((o) => { if (o.geometry && !o.isSprite) o.geometry.dispose(); if (o.isSprite) { o.material.map.dispose(); o.material.dispose(); } }); });
+      if (this.ceu) { this.cena.remove(this.ceu); this.ceu.geometry.dispose(); this.ceu.material.dispose(); }
+      if (this.po) { this.cena.remove(this.po); this.po.geometry.dispose(); this.po.material.dispose(); this.po.dispose(); this.po = null; }
+      if (this.mar) { this.cena.remove(this.mar); this.mar.geometry.dispose(); this.mar.material.map.dispose(); this.mar.material.dispose(); this.mar = null; }
+      this.mundo = null; this.ents = []; this.perto = null; this.ceu = null;
+    }
     abrirMapa(nome, pos, yaw) {
-      if (this.mundo) {
-        this.cena.remove(this.mundo.grupo); this.mundo.descartar();
-        this.ents.forEach((e) => { this.cena.remove(e.grupo); if (e.descartar) e.descartar(); e.grupo.traverse((o) => { if (o.geometry && !o.isSprite) o.geometry.dispose(); if (o.isSprite) { o.material.map.dispose(); o.material.dispose(); } }); });
-        if (this.ceu) { this.cena.remove(this.ceu); this.ceu.geometry.dispose(); this.ceu.material.dispose(); }
-        if (this.po) { this.cena.remove(this.po); this.po.geometry.dispose(); this.po.material.dispose(); this.po.dispose(); this.po = null; }
-        if (this.mar) { this.cena.remove(this.mar); this.mar.geometry.dispose(); this.mar.material.map.dispose(); this.mar.material.dispose(); this.mar = null; }
-      }
+      this.fecharMapa();
       const M = this.m.mapas[nome]; this.mapa = M; this.d.mapa = nome;
       this.mundo = new iC.Mundo(M, this.m.tintas); this.cena.add(this.mundo.grupo);
       (M.limites || []).forEach(([x0, y0, z0, x1, y1, z1]) => this.mundo.caixas.push({ x0, y0, z0, x1, y1, z1, ativa: () => true }));
-      this.cena.fog = new T.Fog(M.ceu[1], M.neblina[0], M.neblina[1]);
       this.ceu = this.fazerCeu(M.ceu); this.cena.add(this.ceu);
-      this.camera.far = M.neblina[1] + 60; this.camera.updateProjectionMatrix();
       this.ents = this.m.entidades.filter((e) => e.mapa === nome).map((def) => this.fazerEntidade(def));
       if (M.particulas) this.fazerPo(M);
       if (M.mar) this.fazerMar(M);
+      this.ajustarVista();
       this.jogador.colocar(pos, yaw || 0);
       this.pintarHud();
     }
@@ -202,7 +230,8 @@
 
     /* ---------- laço principal ---------- */
     quadro(agora) {
-      requestAnimationFrame((n) => this.quadro(n));
+      if (this.encerrado) return;
+      this.pedido = requestAnimationFrame((n) => this.quadro(n));
       const bruto = (agora - this.ultimo) / 1000; this.ultimo = agora;
       const dt = Math.min(0.06, Math.max(0.0001, bruto)); this.t += dt;
       this.medir(bruto);
@@ -236,7 +265,7 @@
           e.animar(this.t, dt, est);
         }
       }
-      if (this.po) {
+      if (this.po && this.po.visible) {
         const m = this._m = this._m || new T.Matrix4();
         this.poPos.forEach((p, i) => { m.makeTranslation(p[0] + Math.sin(this.t * 0.3 + p[3]) * 1.5, p[1] + Math.sin(this.t * 0.5 + p[3]) * 0.8, p[2] + Math.cos(this.t * 0.25 + p[3]) * 1.5); this.po.setMatrixAt(i, m); });
         this.po.instanceMatrix.needsUpdate = true;
@@ -345,7 +374,8 @@
       ui.fechar(); if (id === this.perfil.id) return;
       this.salvar(); this.jogando = false; this.controles.ativo = false; this.perto = null;
       await this.fila; await iC.dados.ativarPerfil(id);
-      Object.assign(this, await lerPerfil()); this.abrirOnde(this.perfil.ondeParou || this.principal);
+      const l = await lerPerfil(); if (this.encerrado) return;
+      Object.assign(this, l); this.abrirOnde(this.perfil.ondeParou || this.principal);
     }
     abrirOnde(id) {
       this.m = iC.missoes[id] || iC.missoes[this.principal]; this.d = this.dados[this.m.id]; this.lerMissoes(); const i = this.m.inicio;
@@ -357,7 +387,7 @@
         this.dados[k] = iC.estado.novo(); if (!iC.missoes[k].sala) this.dados[k].rodada = await iC.dados.recomecarMissao(this.perfil.id, k);
       }
       this.d = this.dados[this.m.id]; this.lerMissoes(); this.perfil.xp = this.xpTotal; if (tudo) this.perfil.ondeParou = null;
-      await iC.dados.salvarPerfil(this.perfil); this.abrirOnde(this.m.id);
+      await iC.dados.salvarPerfil(this.perfil); if (!this.encerrado) this.abrirOnde(this.m.id);
     }
     // na praça, recomeça tudo; em uma missão, só ela. As salas não têm progresso para apagar
     get podeRecomecar() { return !this.m.sala || this.m.principal; }
@@ -387,11 +417,12 @@
     menu() {
       if (this.ocupado) return;
       const liga = (v) => (v ? 'ligado' : 'desligado'), area = iC.missoes[this.m.area];
-      ui.painel(`<button class="x" aria-label="Fechar">${ui.IC.fechar}</button><h2>Pausa</h2><p>${esc(this.m.aviso)}</p><p>${iC.dados.persistente ? 'O progresso fica salvo só neste aparelho.' : 'Este navegador está bloqueando o salvamento: o progresso dura só até você fechar o jogo.'}</p><div class="botoes"><button class="btn" id="n-voltar" data-foco>Voltar ao jogo</button>${area ? `<button class="btn claro" id="n-area">${esc(area.rotuloVolta)}</button>` : ''}${this.m.principal ? '' : `<button class="btn claro" id="n-praca">${esc(iC.missoes[this.principal].rotuloVolta)}</button>`}<button class="btn claro" id="n-som">Som: ${liga(this.op.som)}</button><button class="btn claro" id="n-fps">Medidor de quadros: ${liga(this.op.fps)}</button><button class="btn claro" id="n-perfil">Trocar perfil</button>${this.podeRecomecar ? '<button class="btn claro" id="n-rec">Recomeçar</button>' : ''}</div>`, {
+      ui.painel(`<button class="x" aria-label="Fechar">${ui.IC.fechar}</button><h2>Pausa</h2><p>${esc(this.m.aviso)}</p><p>${iC.dados.persistente ? 'O progresso fica salvo só neste aparelho.' : 'Este navegador está bloqueando o salvamento: o progresso dura só até você fechar o jogo.'}</p><div class="botoes"><button class="btn" id="n-voltar" data-foco>Voltar ao jogo</button>${area ? `<button class="btn claro" id="n-area">${esc(area.rotuloVolta)}</button>` : ''}${this.m.principal ? '' : `<button class="btn claro" id="n-praca">${esc(iC.missoes[this.principal].rotuloVolta)}</button>`}<button class="btn claro" id="n-som">Som: ${liga(this.op.som)}</button><button class="btn claro" id="n-qual">Qualidade gráfica: ${this.reduzida ? 'reduzida' : 'normal'}</button><button class="btn claro" id="n-fps">Medidor de quadros: ${liga(this.op.fps)}</button><button class="btn claro" id="n-perfil">Trocar perfil</button>${this.podeRecomecar ? '<button class="btn claro" id="n-rec">Recomeçar</button>' : ''}</div>`, {
         '.x': () => ui.fechar(), '#n-voltar': () => ui.fechar(),
         '#n-area': () => { ui.fechar(); this.executar([{ missao: this.m.area }]); },
         '#n-praca': () => { ui.fechar(); this.executar([{ missao: this.principal }]); },
         '#n-som': () => { this.op.som = iC.som.ligado = !this.op.som; iC.dados.salvarOpcoes(this.op); this.menu(); },
+        '#n-qual': () => { this.op.qualidade = this.reduzida ? 'normal' : 'reduzida'; iC.dados.salvarOpcoes(this.op); this.aplicarQualidade(); this.menu(); },
         '#n-fps': () => { this.op.fps = !this.op.fps; iC.dados.salvarOpcoes(this.op); document.body.classList.toggle('mede', this.op.fps); this.menu(); },
         '#n-perfil': () => this.perfis(),
         '#n-rec': () => this.confirmarRecomeco()
@@ -425,6 +456,7 @@
       if (this.op.fps) $('fps').textContent = this.fps + ' quadros/s';
       this.ruins = this.fps < 28 && !document.hidden ? this.ruins + 1 : 0;
       if (this.ruins >= 3 && this.qualidade > 0.75) { this.qualidade = Math.max(0.75, this.qualidade - 0.25); this.ruins = 0; this.redimensionar(); }
+      else if (this.ruins >= 6 && !this.reduzida && this.jogando && !this.avisouLento) { this.avisouLento = true; ui.aviso('O jogo está lento?', 'Na Pausa, você pode reduzir a qualidade gráfica.', 'item'); }
     }
   }
   iC.Jogador.prototype.desenharParado = function (t, dt) { this.boneco.grupo.position.copy(this.pos); this.boneco.grupo.rotation.y = this.giro; this.boneco.animar(t, dt, {}); this.sombra.position.set(this.pos.x, this.pos.y + 0.03, this.pos.z); };
@@ -436,14 +468,28 @@
     return { perfil, dados };
   }
 
-  // abre no lugar em que o estudante parou; na primeira vez, na sala principal
-  iC.iniciar = function (principal) {
+  /* Funções para usar o jogo dentro de outra página, como um componente React:
+     iC.iniciar(idDaPraca) abre no lugar em que o estudante parou; iC.encerrar() salva, para tudo e libera a memória.
+     Podem ser chamadas em qualquer ordem, mesmo antes de a anterior terminar. */
+  let vez = 0, saindo = Promise.resolve();
+  iC.iniciar = async function (principal) {
+    iC.encerrar(); const minha = vez;
     const falha = (txt) => { $('inicio').hidden = true; $('falha').hidden = false; $('falha-texto').textContent = txt; };
-    const ir = async () => { try {
+    $('falha').hidden = true;
+    try {
+      await saindo; if (document.fonts) await Promise.race([document.fonts.load('800 34px Archivo'), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
       await iC.dados.iniciar(iC.perfisTeste); await iC.estado.importarAntigo(await iC.dados.perfilAtivo(), Object.values(iC.missoes));
       const l = await lerPerfil(), op = await iC.dados.carregarOpcoes();
-      iC.jogo = new Jogo(iC.missoes[l.perfil.ondeParou] || iC.missoes[principal], principal, { ...l, op }); } catch (e) { console.error(e); falha('Este navegador não conseguiu abrir o cenário 3D. Tente atualizar o Chrome ou usar outro aparelho.'); } };
-    const f = document.fonts ? Promise.race([document.fonts.load('800 34px Archivo'), new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve();
-    f.then(ir, ir);
+      if (minha !== vez) return null; // foi encerrado enquanto abria
+      return iC.jogo = new Jogo(iC.missoes[l.perfil.ondeParou] || iC.missoes[principal], principal, { ...l, op });
+    } catch (e) {
+      console.error(e); if (minha === vez) falha('Este navegador não conseguiu abrir o cenário 3D. Tente atualizar o Chrome ou usar outro aparelho.');
+      return null;
+    }
+  };
+  iC.encerrar = function () {
+    vez++; const j = iC.jogo; iC.jogo = null;
+    if (j) saindo = j.encerrar();
+    return saindo;
   };
 })(window.iChamps = window.iChamps || {});

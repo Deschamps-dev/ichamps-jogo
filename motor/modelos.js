@@ -220,6 +220,7 @@
     feixe.position.y = 21; g.add(feixe);
     return { grupo: g, animar(t) { m.position.y = Math.sin(t * 4) * 0.15; m.rotation.y = t * 2; } };
   };
+  M.descartar = () => [matBloco, matBrilho, matBolha].forEach((m) => m.dispose()); // materiais comuns a todos os modelos
   M.CORES = C; M.parte = parte; M.pessoa = pessoa; // usados por modelos-praca.js
   iC.modelos = M;
 

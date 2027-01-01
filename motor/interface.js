@@ -24,6 +24,12 @@
     },
     fechar() { const j = $('janela'); j.hidden = true; j.innerHTML = ''; this.aberta = false; this.aoFechar(); },
 
+    // volta ao estado de quando a página abriu
+    encerrar() {
+      clearTimeout(this._aviso); this._aviso = null; this._fila = []; this.aberta = false; this.aoAbrir = this.aoFechar = () => {};
+      const j = $('janela'), a = $('aviso'); if (j) { j.hidden = true; j.innerHTML = ''; } if (a) { a.className = ''; a.innerHTML = ''; }
+    },
+
     // Falas curtas, uma por balão
     falar(falas, nomes, fim) {
       let i = 0;
