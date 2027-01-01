@@ -1,6 +1,6 @@
 /* Sala de Bioenergética: fica entre a praça e as missões desta área da Biologia. É um salão redondo com claraboia.
-   Para abrir uma missão nova: em PORTAIS, troque "destino: null" pelo id da missão, carregue os arquivos dela no index.html
-   e, nos textos dela, escreva area: 'bioenergetica'. */
+   Para abrir uma missão nova: em PORTAIS, troque "destino: null" pelo id da missão
+   e inclua a missão em missoes/catalogo.json, com "area": "bioenergetica". */
 (function (iC) {
   'use strict';
   iC.missoes = iC.missoes || {};

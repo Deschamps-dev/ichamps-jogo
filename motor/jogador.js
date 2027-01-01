@@ -77,6 +77,9 @@
         }
       }
     }
+    desenharParado(t, dt) { // na tela inicial
+      this.boneco.grupo.position.copy(this.pos); this.boneco.grupo.rotation.y = this.giro; this.boneco.animar(t, dt, {}); this.sombra.position.set(this.pos.x, this.pos.y + 0.03, this.pos.z);
+    }
     desenhar(t, dt, camera, mundo) {
       const g = this.boneco.grupo, y = this.pos.y + this.degrau;
       g.position.set(this.pos.x, y, this.pos.z); g.rotation.y = this.giro;

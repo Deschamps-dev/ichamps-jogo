@@ -17,7 +17,7 @@
 <div id="hud">
   <div id="esq"><div id="objetivo"><span id="objetivo-texto" aria-live="polite"></span></div><div id="itens"></div></div>
   <div id="estado">
-    <div id="atp-caixa" hidden><b id="atp">0</b> ATP</div>
+    <div id="atp-caixa" hidden><b id="atp">0</b> <span id="atp-nome">ATP</span></div>
     <div id="nivel-caixa"><span id="nivel">Nível 1</span><i><u id="xp-barra"></u></i></div>
     <button id="b-mochila" class="redondo" aria-label="Abrir mochila"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0112 0v11H6zM9 9V6a3 3 0 016 0v3M9 14h6v6"/></svg></button>
     <button id="b-menu" class="redondo" aria-label="Pausa"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
@@ -31,6 +31,7 @@
 <div id="fps"></div>
 <div id="janela" hidden></div>
 <div id="viagem" aria-hidden="true"></div>
+<p id="demora" role="status" hidden>Abrindo o portal...</p>
 
 <main id="inicio">
   <div class="capa">
@@ -47,24 +48,20 @@
 <div id="gire" role="alert"><svg viewBox="0 0 120 120" aria-hidden="true"><rect x="38" y="18" width="44" height="84" rx="8"/><path d="M96 74a40 40 0 01-26 32m0 0l12 2m-12-2l4-12"/></svg><h2>Gire o aparelho</h2><p>O iChamps é jogado com o celular deitado.</p></div>
 
 <script src="bibliotecas/three.min.js"></script>
-<script src="motor/portais.js"></script>
-<script src="missoes/marco-zero/mapas.js"></script>
-<script src="missoes/marco-zero/textos.js"></script>
-<script src="missoes/bioenergetica/mapas.js"></script>
-<script src="missoes/bioenergetica/textos.js"></script>
-<script src="missoes/energia-em-movimento/mapas.js"></script>
-<script src="missoes/energia-em-movimento/textos.js"></script>
-<script src="missoes/energia-em-movimento/desafios.js"></script>
-<script src="motor/som.js"></script>
 <script src="dados/perfis-teste.js"></script>
 <script src="dados/dados.js"></script>
+<script src="motor/carregador.js"></script>
 <script src="motor/estado.js"></script>
+<script src="motor/regras.js"></script>
 <script src="motor/mundo.js"></script>
 <script src="motor/modelos.js"></script>
-<script src="motor/modelos-praca.js"></script>
+<script src="motor/portais.js"></script>
 <script src="motor/jogador.js"></script>
 <script src="motor/controles.js"></script>
+<script src="motor/cena.js"></script>
+<script src="motor/som.js"></script>
 <script src="motor/interface.js"></script>
+<script src="motor/telas.js"></script>
 <script src="motor/jogo.js"></script>
 <script>iChamps.iniciar('marco-zero');</script>
 </body>

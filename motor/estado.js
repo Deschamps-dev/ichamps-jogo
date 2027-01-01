@@ -36,7 +36,8 @@
     async importarAntigo(perfil, missoes) {
       for (const m of missoes) {
         if (m.sala || await iC.dados.carregarProgresso(perfil.id, m.id)) continue;
-        const v = await iC.dados.retirarVersaoAntiga(m.id); if (!v || !v.iniciado) continue;
+        const v = await iC.dados.lerVersaoAntiga(m.id); if (!v || !v.iniciado) continue;
+        await iC.carregador.textos(m.id); await iC.dados.marcarImportada(m.id); // só marca depois de ter o que precisa para aproveitar
         const d = novo(); for (const k of ['iniciado', 'mapa', 'pos', 'yaw', 'itens', 'marcas', 'desafios', 'xp', 'insignias']) d[k] = v[k];
         for (const k of d.insignias) await iC.dados.concederInsignia(perfil.id, m.id + '/' + k, null); // data desconhecida
         perfil.xp += d.xp; // abre na praça, com a missão pronta para continuar

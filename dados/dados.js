@@ -89,12 +89,10 @@
     async salvarOpcoes(o) { gravar('opcoes', o); },
 
     // progresso do primeiro protótipo, entregue uma única vez; o original não é apagado
-    async retirarVersaoAntiga(missaoId) {
-      const feitas = ler('importadas', []); if (feitas.includes(missaoId) || !persistente) return null;
-      try {
-        const d = JSON.parse(localStorage.getItem(ANTIGO + missaoId)); if (!d || d.versao !== 1) return null;
-        gravar('importadas', feitas.concat(missaoId)); return d;
-      } catch (e) { return null; }
-    }
+    async lerVersaoAntiga(missaoId) {
+      if (ler('importadas', []).includes(missaoId) || !persistente) return null;
+      try { const d = JSON.parse(localStorage.getItem(ANTIGO + missaoId)); return d && d.versao === 1 ? d : null; } catch (e) { return null; }
+    },
+    async marcarImportada(missaoId) { gravar('importadas', ler('importadas', []).concat(missaoId)); }
   };
 })(window.iChamps = window.iChamps || {});

@@ -1,0 +1,28 @@
+{
+  "lugares": [
+    {
+      "id": "marco-zero",
+      "titulo": "Marco Zero",
+      "sala": true,
+      "principal": true,
+      "rotuloVolta": "Ir para o Marco Zero",
+      "textos": ["textos.json"],
+      "cenario": ["modelos.js", "mapas.js"]
+    },
+    {
+      "id": "bioenergetica",
+      "titulo": "Sala de Bioenergética",
+      "sala": true,
+      "rotuloVolta": "Voltar à sala de Bioenergética",
+      "textos": ["textos.json"],
+      "cenario": ["modelos.js", "mapas.js"]
+    },
+    {
+      "id": "energia-em-movimento",
+      "titulo": "Energia em movimento",
+      "area": "bioenergetica",
+      "textos": ["textos.json", "desafios.json"],
+      "cenario": ["modelos.js", "mapas.js"]
+    }
+  ]
+}

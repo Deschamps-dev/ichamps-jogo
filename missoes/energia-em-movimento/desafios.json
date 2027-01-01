@@ -1,10 +1,5 @@
-/* Os 3 desafios da missão. Cada um: 4 alternativas, 1 com "correta": true, e um feedback por alternativa.
-   "explicacao" aparece depois do segundo erro. "conteudo" é o assunto de Biologia, usado para agrupar as respostas. "dificuldade" é o código do catálogo de dificuldades conceituais. */
-(function (iC) {
-  'use strict';
-  iC.missoes = iC.missoes || {};
-  const M = iC.missoes['energia-em-movimento'] = iC.missoes['energia-em-movimento'] || {};
-  M.desafios = {
+{
+  "desafios": {
     "D1": {
       "titulo": "Respirar é tudo igual?",
       "conteudo": "Respiração pulmonar e respiração celular",
@@ -101,5 +96,5 @@
       ],
       "explicacao": "O sensor mede o saldo entre os dois processos. A quantidade de O₂ que um vaso consome à noite é muito pequena e não representa risco para Luana."
     }
-  };
-})(window.iChamps = window.iChamps || {});
+  }
+}

@@ -1,6 +1,6 @@
 /* Praça do Marco Zero: a sala principal do iChamps. Cada portal leva à sala de uma área da Biologia.
    Inspirada na praça do Recife, sem escala real. O mar fica a leste (z menor), como na praça de verdade.
-   Para abrir uma área nova: em PORTAIS, troque "destino: null" pelo id da sala, dê um "nome" e carregue os arquivos dela no index.html. */
+   Para abrir uma área nova: em PORTAIS, troque "destino: null" pelo id da sala, dê um "nome" e inclua a sala em missoes/catalogo.json. */
 (function (iC) {
   'use strict';
   iC.missoes = iC.missoes || {};
